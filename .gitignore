@@ -1,0 +1,14 @@
+# Geräteschlüssel und IP der Steckdose (vertraulich)
+sonoff_config.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Editor / Betriebssystem
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
