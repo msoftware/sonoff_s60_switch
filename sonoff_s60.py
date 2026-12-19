@@ -152,32 +152,37 @@ def switch(ip: str, on: bool) -> dict:
 def discover(timeout: float = 5.0) -> None:
     from zeroconf import ServiceBrowser, ServiceListener, Zeroconf
 
+    gefunden = set()
+
     class Listener(ServiceListener):
         def _handle(self, zc, type_, name):
             info = zc.get_service_info(type_, name)
             if not info:
                 return
+            gefunden.add(name)
             txt = {k.decode(): (v.decode() if v else "") for k, v in info.properties.items()}
             ip = info.parsed_addresses()[0] if info.parsed_addresses() else "?"
-            print(f"\n{name}\n  IP: {ip}  ID: {txt.get('id')}  Typ: {txt.get('type')}")
+            print()
+            log(name)
+            log(f"  IP: {ip}  ID: {txt.get('id')}  Typ: {txt.get('type')}")
             meta = {k: v for k, v in txt.items() if not k.startswith("data")}
-            print("  TXT:", meta)
+            log(f"  TXT: {meta}")
             blob = "".join(txt.get(f"data{i}", "") for i in range(1, 5))
             if txt.get("id") != DEVICE_ID:
-                print(f"  Hinweis: device_id in sonoff_config.json ist '{DEVICE_ID}', "
-                      f"das Gerät meldet '{txt.get('id')}' -> bitte anpassen.")
+                log(f"  Hinweis: device_id in sonoff_config.json ist '{DEVICE_ID}', "
+                    f"das Gerät meldet '{txt.get('id')}' -> bitte anpassen.")
                 return
             if ip != DEVICE_IP:
-                print(f"  Hinweis: ip in sonoff_config.json ist '{DEVICE_IP}', "
-                      f"die Steckdose hat jetzt '{ip}' -> bitte anpassen.")
+                log(f"  Hinweis: ip in sonoff_config.json ist '{DEVICE_IP}', "
+                    f"die Steckdose hat jetzt '{ip}' -> bitte anpassen.")
             if txt.get("encrypt") == "true" or "iv" in txt:
                 try:
-                    print("  Status:", decrypt(blob, txt["iv"]))
-                    print("  -> devicekey ist korrekt.")
+                    log(f"  Status: {decrypt(blob, txt['iv'])}")
+                    log("  -> devicekey ist korrekt.")
                 except Exception as e:  # falscher devicekey o. Ä.
-                    print("  Status NICHT entschlüsselbar -> devicekey falsch?", repr(e))
+                    log(f"  Status NICHT entschlüsselbar -> devicekey falsch? {e!r}")
             else:
-                print("  Status (unverschlüsselt):", blob)
+                log(f"  Status (unverschlüsselt): {blob}")
 
         add_service = _handle
         update_service = _handle
@@ -189,6 +194,11 @@ def discover(timeout: float = 5.0) -> None:
     ServiceBrowser(zc, "_ewelink._tcp.local.", Listener())
     time.sleep(timeout)
     zc.close()
+    print()
+    if gefunden:
+        log(f"Suche beendet: {len(gefunden)} Gerät(e) gefunden.")
+    else:
+        log("Suche beendet: kein Gerät gefunden (richtiges WLAN? Multicast erlaubt?).")
 
 
 def main() -> None:

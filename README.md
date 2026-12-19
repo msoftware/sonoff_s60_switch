@@ -77,6 +77,9 @@ python sonoff_s60.py on 192.168.178.x   # mit abweichender IP
 - IP-Adresse, Geräte-ID und Gerätetyp
 - den entschlüsselten Status: Schaltzustand, Spannung, Leistung, Verbrauch, WLAN-Signal und mehr
 - Hinweise, wenn `device_id` oder `ip` in der Config nicht zum Gerät passen
+- zum Schluss, wie viele Geräte gefunden wurden, oder einen Hinweis, wenn keines gefunden wurde
+
+Jede Zeile beginnt mit einem Zeitstempel.
 
 Bei Erfolg antwortet `on`/`off` mit `'error': 0`. Jede Ausgabe beginnt mit einem Zeitstempel, damit sie im Cron-Log nachvollziehbar ist:
 
