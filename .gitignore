@@ -1,6 +1,9 @@
 # Geräteschlüssel und IP der Steckdose (vertraulich)
 sonoff_config.json
 
+# Logs (z. B. vom Cronjob)
+*.log
+
 # Python
 __pycache__/
 *.py[cod]

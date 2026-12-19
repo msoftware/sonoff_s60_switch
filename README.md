@@ -18,6 +18,7 @@ Das Skript spricht die Steckdose direkt im Heimnetz über die verschlüsselte eW
 | Datei                | Inhalt                                                      |
 |----------------------|-------------------------------------------------------------|
 | `sonoff_s60.py`      | Das Skript (Suche, Ein, Aus)                                |
+| `frost_check.py`     | Frostwächter für den Cronjob: schaltet bei Frostgefahr ein  |
 | `sonoff_config.json` | Geräte-ID, Geräteschlüssel und IP der Steckdose (vertraulich, nicht in Git) |
 | `sonoff_config.example.json` | Vorlage für `sonoff_config.json` mit Platzhaltern |
 | `Sonoff S60TPF deviceid und devicekey ermitteln.md` | Anleitung: Geräte-ID und Geräteschlüssel auslesen |
@@ -36,7 +37,14 @@ Unter Linux oder macOS heißt der Befehl `cp` statt `copy`. Die Datei sieht so a
 {
   "device_id": "1000abcdef",
   "device_key": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
-  "ip": "192.168.178.x"
+  "ip": "192.168.178.x",
+  "frost": {
+    "ort": "Herne",
+    "land": "DE",
+    "schwelle_c": 0,
+    "nacht_von": 20,
+    "nacht_bis": 8
+  }
 }
 ```
 
@@ -45,6 +53,7 @@ Unter Linux oder macOS heißt der Befehl `cp` statt `copy`. Die Datei sieht so a
 | `device_id`  | 10-stellige eWeLink-Geräte-ID                     | eWeLink-App oder `discover`                       |
 | `device_key` | Geräteschlüssel (UUID) für die Verschlüsselung    | eWeLink-Weboberfläche, siehe unten                |
 | `ip`         | IP-Adresse der Steckdose                          | `discover`; bei `on`/`off` optional               |
+| `frost`      | Einstellungen für `frost_check.py`                | siehe [Frostwächter](#frostwächter-per-cronjob)    |
 
 ### Den `device_key` beschaffen
 
@@ -72,6 +81,59 @@ python sonoff_s60.py on 192.168.178.x   # mit abweichender IP
 Bei Erfolg antwortet `on`/`off` mit `'error': 0`.
 
 **Tipp:** Lege in der FRITZ!Box fest, dass die Steckdose immer dieselbe IP bekommt ("Diesem Netzwerkgerät immer die gleiche IPv4-Adresse zuweisen"). Dann muss `ip` in der Config nie angepasst werden.
+
+## Frostwächter per Cronjob
+
+`frost_check.py` holt die stündliche Temperaturvorhersage für den eingestellten Ort von [Open-Meteo](https://open-meteo.com). Das ist kostenlos und braucht keinen API-Schlüssel. Fällt die Vorhersage in der kommenden Nacht **unter** die Schwelle, schaltet das Skript die Steckdose **ein**. Sonst tut es nichts. `frost_check.py` schaltet selbst nie aus. Das übernimmt ein zweiter Cronjob jeden Morgen, siehe unten.
+
+Einstellungen im Abschnitt `frost` der Config. Fehlt der Abschnitt, gelten die gezeigten Standardwerte.
+
+| Feld         | Bedeutung                                                          | Standard |
+|--------------|--------------------------------------------------------------------|----------|
+| `ort`        | Ortsname für die Suche                                             | `Herne`  |
+| `land`       | Ländercode, damit bei gleichnamigen Orten der richtige gewählt wird | `DE`     |
+| `schwelle_c` | Einschalten, wenn der Tiefstwert darunter liegt (°C)               | `0`      |
+| `nacht_von`  | Beginn der Nacht (volle Stunde, Ortszeit)                          | `20`     |
+| `nacht_bis`  | Ende der Nacht am Folgetag (volle Stunde, Ortszeit)                | `8`      |
+
+Geprüft wird immer die **nächste oder gerade laufende Nacht**:
+
+- Läuft das Skript tagsüber, gilt die kommende Nacht von `nacht_von` bis `nacht_bis` am Folgetag.
+- Läuft es in der Nacht, gilt die Zeit von jetzt bis `nacht_bis`.
+
+```
+python frost_check.py              # prüfen und bei Frost einschalten
+python frost_check.py --dry-run    # nur prüfen und ausgeben, nicht schalten
+```
+
+Beispielausgabe:
+
+```
+2026-12-19 15:44:02 Herne, Deutschland: Tiefstwert 7.5 °C um 08:00 Uhr (Nacht 19.12. 20:00 - 20.12. 08:00), Schwelle 0.0 °C -> kein Frost, nichts zu tun.
+```
+
+### Cronjob einrichten (Linux, Raspberry Pi)
+
+Mit `crontab -e` zwei Einträge anlegen:
+
+```
+# Frostprüfung täglich um 19:30 Uhr und als Nachkontrolle um 23:30 Uhr: bei Frost einschalten
+30 19,23 * * *  /usr/bin/python3 /pfad/zum/projekt/frost_check.py >> /pfad/zum/projekt/frost_check.log 2>&1
+
+# Jeden Morgen um 8:00 Uhr ausschalten, unabhängig von der Temperatur
+0 8 * * *       /usr/bin/python3 /pfad/zum/projekt/sonoff_s60.py off >> /pfad/zum/projekt/frost_check.log 2>&1
+```
+
+Das Ausschalten läuft jeden Morgen, auch wenn in der Nacht gar nicht eingeschaltet wurde. Eine bereits ausgeschaltete Steckdose bleibt einfach aus. Wer die Ausschaltzeit ändert, sollte `nacht_bis` in der Config auf dieselbe Stunde setzen.
+
+Absolute Pfade verwenden. Die Config wird automatisch neben dem Skript gesucht. Bei Fehlern, etwa wenn das Wetter nicht abrufbar ist, endet das Skript mit Exit-Code 1.
+
+### Windows (Aufgabenplanung)
+
+Zwei einfache Aufgaben anlegen, jeweils mit Programm `python`:
+
+- **Frostprüfung:** Argument `C:\pfad\zum\projekt\frost_check.py`, täglich zur gewünschten Abendzeit
+- **Ausschalten:** Argument `C:\pfad\zum\projekt\sonoff_s60.py off`, täglich um 8:00 Uhr
 
 ## Technische Hinweise
 

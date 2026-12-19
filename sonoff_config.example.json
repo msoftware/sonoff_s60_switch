@@ -1,5 +1,12 @@
 {
   "device_id": "1000abcdef",
   "device_key": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
-  "ip": "192.168.178.x"
+  "ip": "192.168.178.x",
+  "frost": {
+    "ort": "Herne",
+    "land": "DE",
+    "schwelle_c": 0,
+    "nacht_von": 20,
+    "nacht_bis": 8
+  }
 }
