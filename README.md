@@ -78,7 +78,21 @@ python sonoff_s60.py on 192.168.178.x   # mit abweichender IP
 - den entschlüsselten Status: Schaltzustand, Spannung, Leistung, Verbrauch, WLAN-Signal und mehr
 - Hinweise, wenn `device_id` oder `ip` in der Config nicht zum Gerät passen
 
-Bei Erfolg antwortet `on`/`off` mit `'error': 0`.
+Bei Erfolg antwortet `on`/`off` mit `'error': 0`. Jede Ausgabe beginnt mit einem Zeitstempel, damit sie im Cron-Log nachvollziehbar ist:
+
+```
+2026-12-19 15:51:03 Steckdose 192.168.178.x ausgeschaltet: {'sequence': '...', 'seq': 38, 'error': 0, 'encrypt': True}
+```
+
+Ist die Steckdose kurz nicht erreichbar, etwa bei einem Neustart oder einem WLAN-Aussetzer, versucht das Skript den Befehl **bis zu 3-mal im Abstand von 15 Sekunden**. Einstellbar ist das über `ATTEMPTS` und `RETRY_DELAY` in `sonoff_s60.py`. Meldet die Steckdose selbst einen Fehler wie `error: 400`, wird nicht wiederholt.
+
+Schlagen alle Versuche fehl oder meldet die Steckdose einen Fehler, erscheint eine Zeile `FEHLER: ...` ebenfalls mit Zeitstempel, und das Skript endet mit Exit-Code 1:
+
+```
+2026-12-19 15:53:21 Versuch 1/3 fehlgeschlagen (ConnectTimeout), neuer Versuch in 15 s ...
+2026-12-19 15:53:46 Versuch 2/3 fehlgeschlagen (ConnectTimeout), neuer Versuch in 15 s ...
+2026-12-19 15:54:11 FEHLER: Steckdose 192.168.178.x nach 3 Versuchen nicht erreichbar: ConnectTimeout
+```
 
 **Tipp:** Lege in der FRITZ!Box fest, dass die Steckdose immer dieselbe IP bekommt ("Diesem Netzwerkgerät immer die gleiche IPv4-Adresse zuweisen"). Dann muss `ip` in der Config nie angepasst werden.
 
@@ -152,7 +166,7 @@ Zwei einfache Aufgaben anlegen, jeweils mit Programm `python`:
 | `discover` findet nichts                 | Falsches WLAN (z. B. Gastnetz), Multicast blockiert, oder `discover` einfach noch einmal ausführen |
 | `Status NICHT entschlüsselbar`           | `device_key` falsch                                                             |
 | `Gerät meldet Fehler: ... 'error': 400`  | Befehl falsch verschlüsselt oder in falschem Format, `device_key` prüfen        |
-| Timeout bei `on`/`off`                   | IP falsch oder geändert, mit `discover` prüfen                                  |
+| `nach 3 Versuchen nicht erreichbar`      | IP falsch oder geändert, mit `discover` prüfen; Steckdose stromlos?             |
 | `Konfigurationsdatei fehlt`              | `sonoff_config.example.json` nach `sonoff_config.json` kopieren und ausfüllen   |
 
 ## Sicherheit

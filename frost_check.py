@@ -33,9 +33,7 @@ GEO_URL = "https://geocoding-api.open-meteo.com/v1/search"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 
 
-def log(msg: str) -> None:
-    # Zeitstempel, damit die Ausgabe im Cron-Log nachvollziehbar ist
-    print(f"{datetime.now():%Y-%m-%d %H:%M:%S} {msg}", flush=True)
+log = sonoff_s60.log  # Ausgabe mit Zeitstempel
 
 
 def load_settings() -> dict:
@@ -50,7 +48,7 @@ def geocode(ort: str, land: str) -> tuple[float, float, str]:
     treffer = [t for t in r.json().get("results", [])
                if not land or t.get("country_code", "").upper() == land.upper()]
     if not treffer:
-        raise SystemExit(f"Ort '{ort}' ({land}) bei Open-Meteo nicht gefunden.")
+        raise RuntimeError(f"Ort '{ort}' ({land}) bei Open-Meteo nicht gefunden.")
     t = treffer[0]
     return t["latitude"], t["longitude"], f"{t['name']}, {t.get('country', land)}"
 
@@ -81,7 +79,7 @@ def night_minimum(lat: float, lon: float, von: int, bis: int) -> tuple[float, st
         if temp is not None and ab <= datetime.fromisoformat(zeit) <= ende
     ]
     if not werte:
-        raise SystemExit(f"Keine Vorhersagewerte für {start:%d.%m. %H:%M} - {ende:%d.%m. %H:%M}.")
+        raise RuntimeError(f"Keine Vorhersagewerte für {start:%d.%m. %H:%M} - {ende:%d.%m. %H:%M}.")
     temp, zeit = min(werte)
     return temp, zeit, start, ende
 
@@ -102,7 +100,7 @@ def main() -> None:
         log(f"{info} -> Frost! (--dry-run: Steckdose wird NICHT geschaltet)")
         return
     if not sonoff_s60.DEVICE_IP:
-        raise SystemExit('Kein "ip" in sonoff_config.json - Steckdose kann nicht geschaltet werden.')
+        raise RuntimeError('Kein "ip" in sonoff_config.json - Steckdose kann nicht geschaltet werden.')
     resp = sonoff_s60.switch(sonoff_s60.DEVICE_IP, on=True)
     log(f"{info} -> Frost! Steckdose {sonoff_s60.DEVICE_IP} EINGESCHALTET ({resp}).")
 
@@ -111,5 +109,8 @@ if __name__ == "__main__":
     try:
         main()
     except requests.RequestException as e:
-        log(f"FEHLER beim Abruf: {e!r}")
+        log(f"FEHLER beim Abruf: {e!r}", file=sys.stderr)
+        sys.exit(1)
+    except RuntimeError as e:  # z. B. Ort nicht gefunden, Steckdose antwortet nicht
+        log(f"FEHLER: {e}", file=sys.stderr)
         sys.exit(1)

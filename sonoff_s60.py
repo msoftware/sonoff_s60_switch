@@ -23,6 +23,7 @@ import base64
 import json
 import sys
 import time
+from datetime import datetime
 from hashlib import md5
 from pathlib import Path
 
@@ -60,6 +61,13 @@ def _load_config() -> tuple[str, str, str | None]:
 
 DEVICE_ID, DEVICE_KEY, DEVICE_IP = _load_config()
 PORT = 8081
+ATTEMPTS = 3        # Versuche pro Befehl bei Verbindungsproblemen/Timeouts
+RETRY_DELAY = 15    # Sekunden zwischen den Versuchen (überbrückt kurze Aussetzer der Steckdose)
+
+
+def log(msg: str, file=sys.stdout) -> None:
+    """Ausgabe mit Zeitstempel, damit Cron-Logs nachvollziehbar sind."""
+    print(f"{datetime.now():%Y-%m-%d %H:%M:%S} {msg}", file=file, flush=True)
 
 
 # ---------- Verschlüsselung (AES-128-CBC, Schlüssel = MD5(devicekey)) ----------
@@ -84,8 +92,8 @@ def decrypt(data_b64: str, iv_b64: str) -> dict:
 
 # ---------- Befehle senden ----------
 
-def send(ip: str, command: str, params: dict) -> dict:
-    data, iv = encrypt(params)
+def _post(ip: str, command: str, params: dict) -> requests.Response:
+    data, iv = encrypt(params)  # bei jedem Versuch frische IV und Sequenz
     payload = {
         "sequence": str(int(time.time() * 1000)),
         "deviceid": DEVICE_ID,
@@ -94,20 +102,37 @@ def send(ip: str, command: str, params: dict) -> dict:
         "encrypt": True,
         "data": data,
     }
-    try:
-        r = requests.post(
-            f"http://{ip}:{PORT}/zeroconf/{command}",
-            json=payload,
-            headers={"Connection": "close"},  # manche Sonoff-Firmwares hängen bei Keep-Alive
-            timeout=10,
-        )
-    except requests.exceptions.ReadTimeout:
-        raise SystemExit(
-            "Keine Antwort von der Steckdose (Timeout).\n"
-            "Häufigste Ursache: device_id oder device_key in sonoff_config.json stimmt nicht - die Firmware\n"
-            "verwirft falsch verschlüsselte Befehle kommentarlos. Prüfe mit 'discover',\n"
-            "ob der Status entschlüsselt werden kann."
-        )
+    return requests.post(
+        f"http://{ip}:{PORT}/zeroconf/{command}",
+        json=payload,
+        headers={"Connection": "close"},  # manche Sonoff-Firmwares hängen bei Keep-Alive
+        timeout=10,
+    )
+
+
+def send(ip: str, command: str, params: dict) -> dict:
+    # Die Steckdose ist gelegentlich kurz nicht erreichbar (z. B. Neustart, WLAN-Aussetzer).
+    # Bei Verbindungsproblemen und Timeouts daher bis zu ATTEMPTS-mal versuchen.
+    # Geräte-Fehler wie error 400 werden NICHT wiederholt - die ändern sich dadurch nicht.
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            r = _post(ip, command, params)
+            break
+        except (requests.ConnectionError, requests.Timeout) as e:
+            if attempt < ATTEMPTS:
+                log(f"Versuch {attempt}/{ATTEMPTS} fehlgeschlagen ({type(e).__name__}), "
+                    f"neuer Versuch in {RETRY_DELAY} s ...", file=sys.stderr)
+                time.sleep(RETRY_DELAY)
+            elif isinstance(e, requests.exceptions.ReadTimeout):
+                raise RuntimeError(
+                    f"Keine Antwort von der Steckdose (Timeout, {ATTEMPTS} Versuche). Häufigste "
+                    "Ursache: device_id oder device_key in sonoff_config.json stimmt nicht - die "
+                    "Firmware verwirft falsch verschlüsselte Befehle kommentarlos. Prüfe mit "
+                    "'discover', ob der Status entschlüsselt werden kann."
+                ) from None
+            else:
+                raise RuntimeError(f"Steckdose {ip} nach {ATTEMPTS} Versuchen nicht "
+                                   f"erreichbar: {type(e).__name__}") from e
     r.raise_for_status()
     resp = r.json()
     if resp.get("error", 0) != 0:
@@ -166,13 +191,24 @@ def discover(timeout: float = 5.0) -> None:
     zc.close()
 
 
-if __name__ == "__main__":
+def main() -> None:
     if len(sys.argv) >= 2 and sys.argv[1] == "discover":
+        log("Suche Sonoff-Geräte im LAN (mDNS) ...")
         discover()
     elif len(sys.argv) in (2, 3) and sys.argv[1] in ("on", "off"):
         ip = sys.argv[2] if len(sys.argv) == 3 else DEVICE_IP
         if not ip:
-            sys.exit(f'Keine IP angegeben und kein "ip" in {CONFIG_FILE}.')
-        print(switch(ip, sys.argv[1] == "on"))
+            raise RuntimeError(f'Keine IP angegeben und kein "ip" in {CONFIG_FILE}.')
+        on = sys.argv[1] == "on"
+        resp = switch(ip, on)
+        log(f"Steckdose {ip} {'eingeschaltet' if on else 'ausgeschaltet'}: {resp}")
     else:
         print(__doc__)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (RuntimeError, requests.RequestException) as e:
+        log(f"FEHLER: {e}", file=sys.stderr)
+        sys.exit(1)
