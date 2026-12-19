@@ -1,6 +1,6 @@
-# Sonoff Fensterheizung-Schalter
+# Sonoff S60TPF lokal schalten
 
-Python-Skript zum lokalen Schalten einer **SONOFF S60TPF**-WLAN-Steckdose mit Original-eWeLink-Firmware, ohne Cloud und ohne Umflashen. Die Steckdose schaltet die Fensterheizung.
+Python-Skript zum lokalen Schalten einer **SONOFF S60TPF**-WLAN-Steckdose mit Original-eWeLink-Firmware, ohne Cloud und ohne Umflashen.
 
 Das Skript spricht die Steckdose direkt im Heimnetz über die verschlüsselte eWeLink-LAN-API an (HTTP auf Port 8081, AES-128-CBC).
 
@@ -20,6 +20,7 @@ Das Skript spricht die Steckdose direkt im Heimnetz über die verschlüsselte eW
 | `sonoff_s60.py`      | Das Skript (Suche, Ein, Aus)                                |
 | `sonoff_config.json` | Geräte-ID, Geräteschlüssel und IP der Steckdose (vertraulich, nicht in Git) |
 | `sonoff_config.example.json` | Vorlage für `sonoff_config.json` mit Platzhaltern |
+| `Sonoff S60TPF deviceid und devicekey ermitteln.md` | Anleitung: Geräte-ID und Geräteschlüssel auslesen |
 
 ## Konfiguration
 
@@ -42,15 +43,14 @@ Unter Linux oder macOS heißt der Befehl `cp` statt `copy`. Die Datei sieht so a
 | Feld         | Bedeutung                                         | Woher?                                            |
 |--------------|---------------------------------------------------|---------------------------------------------------|
 | `device_id`  | 10-stellige eWeLink-Geräte-ID                     | eWeLink-App oder `discover`                       |
-| `device_key` | Geräteschlüssel (UUID) für die Verschlüsselung    | eWeLink-Cloud, siehe unten                        |
+| `device_key` | Geräteschlüssel (UUID) für die Verschlüsselung    | eWeLink-Weboberfläche, siehe unten                |
 | `ip`         | IP-Adresse der Steckdose                          | `discover`; bei `on`/`off` optional               |
 
 ### Den `device_key` beschaffen
 
-Der Schlüssel wird beim Einrichten der Steckdose in der eWeLink-Cloud erzeugt. Er steht **nicht** auf dem Gerät: Der Barcode auf der Steckdose ist nur die Seriennummer. Die eWeLink-App zeigt ihn auch nicht an. So kommt man an den Schlüssel:
+Der Schlüssel steht **nicht** auf dem Gerät: Der Barcode auf der Steckdose ist nur die Seriennummer. Die eWeLink-App zeigt ihn auch nicht an.
 
-- **Home Assistant mit [SonoffLAN](https://github.com/AlexxIT/SonoffLAN):** Mit dem eWeLink-Konto anmelden. Der Schlüssel steht dann in den Diagnosedaten des Geräts.
-- **eWeLink-Entwicklerkonto** ([dev.ewelink.cc](https://dev.ewelink.cc)): Mit APPID und APP SECRET die Geräteliste über die API abrufen. Dort steht das Feld `devicekey`.
+Wie du Geräte-ID und Geräteschlüssel über die eWeLink-Weboberfläche ausliest, steht Schritt für Schritt in **[Sonoff S60TPF deviceid und devicekey ermitteln](Sonoff%20S60TPF%20deviceid%20und%20devicekey%20ermitteln.md)**.
 
 Ob der Schlüssel stimmt, zeigt `discover`. Ist er richtig, erscheint `-> devicekey ist korrekt.`
 
@@ -95,8 +95,4 @@ Bei Erfolg antwortet `on`/`off` mit `'error': 0`.
 
 ## Sicherheit
 
-Mit `sonoff_config.json` kann jeder im Netz die Steckdose schalten. **Gib die Datei nicht weiter.** Wenn das Projekt in Git landet, trag sie in die `.gitignore` ein:
-
-```
-sonoff_config.json
-```
+Mit `sonoff_config.json` kann jeder im Netz die Steckdose schalten. **Gib die Datei nicht weiter.** Sie steht bereits in der `.gitignore` und wird daher nicht in Git eingecheckt.
