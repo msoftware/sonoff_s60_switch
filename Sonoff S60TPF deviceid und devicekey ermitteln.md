@@ -16,7 +16,7 @@ Der devicekey ist der ab Werk vergebene apikey des Geräts. Er ist nicht dasselb
 ## Voraussetzungen
 
 - Die S60TPF ist ganz normal in der **eWeLink-App** eingerichtet und online.
-- Du kennst die Zugangsdaten deines eWeLink-Kontos (E-Mail oder Telefonnummer und Passwort).
+- Du kennst die Zugangsdaten deines eWeLink-Kontos (E-Mail oder Telefonnummer und Passwort). Alternativ meldest du dich per QR-Code mit der eWeLink-App an (ab Version 4.35.0).
 - Ein **PC oder Mac** mit einem Desktop-Browser, zum Beispiel Chrome, Edge oder Firefox. Auf dem Smartphone gibt es die nötigen Entwicklertools nicht.
 - Kein Home Assistant, kein Skript und kein Bastelaufwand an der Steckdose nötig.
 
@@ -26,6 +26,7 @@ Der devicekey ist der ab Werk vergebene apikey des Geräts. Er ist nicht dasselb
 2. Die Entwicklertools öffnen: **F12** drücken (alternativ Strg+Umschalt+I, am Mac Cmd+Option+I).
 3. In den Entwicklertools den Tab **Netzwerk** (englisch: Network) wählen. Er zeichnet ab jetzt alle Anfragen der Seite auf.
 4. Mit dem eWeLink-Konto anmelden. Ist man schon angemeldet, die Seite mit **F5** neu laden, damit die Geräteliste erneut abgerufen wird.
+   - **Anmeldung per QR-Code:** Ist die eWeLink-App ab Version 4.35.0 installiert, kannst du dich auch ohne Passwort anmelden. Öffne dazu die eWeLink-App, tippe auf dem Startbildschirm auf **„+“**, wähle **„Scan to log in“** und scanne den QR-Code auf der Webseite. Die Entwicklertools bleiben dabei offen und zeichnen die Anfragen trotzdem auf.
 5. Ins Filterfeld oben im Netzwerk-Tab `thing` eingeben.
 6. Die Anfrage anklicken, deren Adresse `/v2/device/thing` enthält.
 7. Rechts den Tab **Antwort** (Response) oder **Vorschau** (Preview) öffnen. Dort steht die Geräteliste als JSON.
